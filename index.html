@@ -5,6 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Freelance Smart Agreement</title>
+    <meta name="description" content="Decentralized freelance escrow with dispute resolution on Ethereum.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <!-- Ethers.js from CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.11.1/ethers.umd.min.js"></script>
@@ -12,58 +15,123 @@
 
 <body>
     <div class="container">
-        <h1>Freelance Smart Agreement</h1>
+        <h1>🔐 Freelance Smart Agreement</h1>
+        <p class="subtitle">Trustless escrow · Dispute resolution · Auto-refund</p>
 
         <!-- Wallet Connection -->
         <div class="card" id="wallet-section">
             <button id="connectBtn" class="primary-btn">Connect Wallet</button>
             <p id="walletAddress">Not Connected</p>
+            <p id="ethPriceDisplay" class="eth-price-badge">1 ETH = loading...</p>
         </div>
 
         <!-- Create New Contract Section -->
         <div class="card">
-            <h2>Create New Agreement</h2>
+            <h2>📝 Create New Agreement</h2>
             <div class="input-group">
                 <label>Freelancer Address:</label>
                 <input type="text" id="freelancerAddress" placeholder="0x...">
             </div>
             <div class="input-group">
+                <label>Arbiter Address <span class="hint">(trusted 3rd party for disputes)</span>:</label>
+                <input type="text" id="arbiterAddress" placeholder="0x...">
+            </div>
+            <div class="input-group">
                 <label>Agreement Text:</label>
                 <input type="text" id="agreementText" placeholder="e.g. Website Development">
             </div>
-            <div class="input-group">
-                <label>Payment Amount (ETH):</label>
-                <input type="number" id="paymentAmount" step="0.001" placeholder="0.1">
+            <div class="input-row">
+                <div class="input-group">
+                    <label>Payment Amount (ETH):</label>
+                    <input type="number" id="paymentAmount" step="0.001" placeholder="0.1">
+                    <span id="ethUsdEstimate" class="usd-estimate"></span>
+                </div>
+                <div class="input-group">
+                    <label>Deadline (Days):</label>
+                    <input type="number" id="deadlineDays" min="1" placeholder="7">
+                </div>
             </div>
-            <button id="createContractBtn" class="action-btn">Create Contract</button>
+            <button id="createContractBtn" class="action-btn">🚀 Create &amp; Lock Contract</button>
             <p class="status" id="deployStatus"></p>
         </div>
 
         <!-- Interact with Existing Contract -->
         <div class="card">
-            <h2>Manage Agreement</h2>
-            <div class="input-group">
-                <label>Load Contract Address:</label>
+            <h2>📂 Manage Agreement</h2>
+            <div class="input-group load-row">
                 <input type="text" id="contractAddress" placeholder="Paste deployed contract address">
                 <button id="loadContractBtn" class="secondary-btn">Load</button>
             </div>
 
+            <!-- Contract Details Panel (hidden until loaded) -->
             <div id="contractDetails" class="hidden">
-                <p><strong>Status:</strong> <span id="contractStatus">-</span></p>
-                <p><strong>Freelancer:</strong> <span id="displayFreelancer">-</span></p>
-                <p><strong>Amount:</strong> <span id="displayAmount">-</span> ETH</p>
-
-                <div class="action-buttons">
-                    <button id="confirmWorkBtn" class="success-btn">Confirm Work (Client)</button>
-                    <button id="releasePaymentBtn" class="warning-btn">Release Payment (Client)</button>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-label">Status</span>
+                        <span id="contractStatus" class="status-badge">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Amount</span>
+                        <span id="displayAmount">-</span> ETH
+                        <span id="displayAmountUsd" class="usd-badge"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Deadline</span>
+                        <span id="displayDeadline">-</span>
+                    </div>
+                    <div class="info-item full-width">
+                        <span class="info-label">Task</span>
+                        <span id="displayAgreementText">-</span>
+                    </div>
+                    <div class="info-item full-width">
+                        <span class="info-label">Client</span>
+                        <span id="displayClient" class="addr">-</span>
+                    </div>
+                    <div class="info-item full-width">
+                        <span class="info-label">Freelancer</span>
+                        <span id="displayFreelancer" class="addr">-</span>
+                    </div>
+                    <div class="info-item full-width">
+                        <span class="info-label">Arbiter</span>
+                        <span id="displayArbiter" class="addr">-</span>
+                    </div>
                 </div>
+
+                <!-- Role badge -->
+                <p id="roleInfo"></p>
+
+                <!-- Action Buttons (role-conditional visibility) -->
+                <div class="action-buttons">
+                    <!-- Freelancer actions -->
+                    <button id="submitWorkBtn" class="action-btn freelancer-only hidden">📤 Submit Work</button>
+                    <button id="raiseDisputeBtn" class="danger-btn freelancer-only hidden">⚖️ Raise Dispute</button>
+
+                    <!-- Client actions -->
+                    <button id="confirmWorkBtn" class="success-btn client-only hidden">✅ Confirm Work</button>
+                    <button id="releasePaymentBtn" class="warning-btn client-only hidden">💸 Release Payment</button>
+                    <button id="refundBtn" class="danger-btn client-only hidden">↩️ Claim Refund</button>
+
+                    <!-- Arbiter actions -->
+                    <button id="resolveFreelancerBtn" class="success-btn arbiter-only hidden">✅ Award Freelancer</button>
+                    <button id="resolveClientBtn" class="danger-btn arbiter-only hidden">↩️ Award Client</button>
+                </div>
+
                 <p class="status" id="actionStatus"></p>
             </div>
         </div>
+
+        <!-- Debug Panel (dev-only, hidden by default) -->
+        <div class="card debug-card hidden" id="debugPanel">
+            <div class="debug-header">
+                <span>🛠 Debug Log</span>
+                <button id="clearDebugBtn" class="secondary-btn" style="padding:4px 10px;font-size:12px;">Clear</button>
+            </div>
+            <div id="debugArea"></div>
+        </div>
+
+        <button id="debugToggleBtn" class="debug-toggle-btn">🛠 Toggle Debug</button>
     </div>
 
-    <!-- Load ABI and App logic -->
-    <!-- App logic -->
     <script type="module" src="app.js"></script>
 </body>
 

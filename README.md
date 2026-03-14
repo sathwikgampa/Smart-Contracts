@@ -1,7 +1,7 @@
 # Freelance Smart Payment Agreement
 
 ## Abstract
-This project implements a decentralized freelance payment system using Ethereum smart contracts. It solves the issue of trust between clients and freelancers by locking payment funds in a smart contract (escrow) until the work is completed and confirmed by the client.
+    This project implements a decentralized freelance payment system using Ethereum smart contracts. It solves the issue of trust between clients and freelancers by locking payment funds in a smart contract (escrow) until the work is completed and confirmed by the client.
 
 ## Problem Statement
 In traditional freelance work, trust is a major issue:

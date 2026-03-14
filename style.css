@@ -1,130 +1,329 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* ── Reset & Base ────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
 body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background-color: #f0f2f5;
-    margin: 0;
-    padding: 20px;
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    min-height: 100vh;
+    padding: 30px 16px;
     display: flex;
     justify-content: center;
-    align-items: center;
-    min-height: 100vh;
+    align-items: flex-start;
+    color: #e2e8f0;
 }
 
+/* ── Layout ──────────────────────────────────────────────────────────────── */
 .container {
-    width: 600px;
+    width: 660px;
     max-width: 100%;
 }
 
 h1 {
     text-align: center;
-    color: #333;
-    margin-bottom: 30px;
+    font-size: 1.9rem;
+    font-weight: 700;
+    background: linear-gradient(90deg, #60a5fa, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
 }
 
-h2 {
-    color: #444;
-    border-bottom: 2px solid #eee;
-    padding-bottom: 10px;
-    margin-top: 0;
+.subtitle {
+    text-align: center;
+    color: #64748b;
+    font-size: 0.85rem;
+    margin-bottom: 28px;
+    letter-spacing: 0.5px;
 }
 
+/* ── Card ────────────────────────────────────────────────────────────────── */
 .card {
-    background: white;
-    padding: 25px;
-    border-radius: 12px;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(255,255,255,0.07);
+    backdrop-filter: blur(12px);
+    padding: 24px;
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.35);
     margin-bottom: 20px;
 }
 
+h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+}
+
+/* ── Wallet Badge ────────────────────────────────────────────────────────── */
+#walletAddress {
+    text-align: center;
+    margin-top: 10px;
+    font-weight: 600;
+    color: #60a5fa;
+    font-size: 0.9rem;
+}
+
+.eth-price-badge {
+    text-align: center;
+    font-size: 0.8rem;
+    color: #94a3b8;
+    margin-top: 6px;
+}
+
+/* ── Form Inputs ─────────────────────────────────────────────────────────── */
 .input-group {
-    margin-bottom: 15px;
+    margin-bottom: 14px;
+}
+
+.input-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
 }
 
 label {
     display: block;
-    margin-bottom: 5px;
-    font-weight: 600;
-    color: #555;
+    margin-bottom: 6px;
+    font-weight: 500;
+    font-size: 0.85rem;
+    color: #94a3b8;
+}
+
+.hint {
+    font-weight: 400;
+    color: #475569;
+    font-size: 0.78rem;
 }
 
 input[type="text"],
 input[type="number"] {
     width: 100%;
-    padding: 10px;
-    border: 1px solid #ddd;
-    border-radius: 6px;
-    box-sizing: border-box; /* Ensures padding doesn't affect width */
-    font-size: 14px;
+    padding: 10px 14px;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    color: #e2e8f0;
+    font-size: 0.9rem;
+    font-family: inherit;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+}
+input[type="text"]:focus,
+input[type="number"]:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+}
+input::placeholder { color: #475569; }
+
+.usd-estimate {
+    display: block;
+    font-size: 0.78rem;
+    color: #10b981;
+    margin-top: 4px;
+    min-height: 16px;
 }
 
-/* Button Styles */
+/* ── Load Row ────────────────────────────────────────────────────────────── */
+.load-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 0;
+}
+.load-row input { flex: 1; margin: 0; }
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
 button {
     cursor: pointer;
-    font-size: 16px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    font-weight: 600;
     padding: 10px 20px;
     border: none;
-    border-radius: 6px;
-    transition: opacity 0.2s;
+    border-radius: 8px;
+    transition: transform 0.15s, opacity 0.2s, box-shadow 0.2s;
+    letter-spacing: 0.3px;
 }
-
-button:hover {
-    opacity: 0.9;
-}
+button:hover:not(:disabled) { transform: translateY(-1px); opacity: 0.92; }
+button:active:not(:disabled) { transform: translateY(0); }
+button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
 
 .primary-btn {
-    background-color: #3b82f6;
+    background: linear-gradient(135deg, #3b82f6, #6366f1);
     color: white;
     width: 100%;
+    padding: 12px;
+    font-size: 1rem;
+    box-shadow: 0 4px 15px rgba(59,130,246,0.35);
 }
 
 .action-btn {
-    background-color: #10b981;
+    background: linear-gradient(135deg, #10b981, #059669);
     color: white;
     width: 100%;
     margin-top: 10px;
+    padding: 12px;
+    box-shadow: 0 4px 12px rgba(16,185,129,0.3);
 }
 
 .secondary-btn {
-    background-color: #6b7280;
-    color: white;
-    margin-top: 5px;
-    width: auto;
+    background: rgba(71, 85, 105, 0.6);
+    color: #cbd5e1;
+    border: 1px solid rgba(255,255,255,0.1);
 }
 
 .success-btn {
-    background-color: #10b981;
+    background: linear-gradient(135deg, #10b981, #059669);
     color: white;
+    box-shadow: 0 4px 12px rgba(16,185,129,0.25);
 }
 
 .warning-btn {
-    background-color: #f59e0b;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
     color: white;
+    box-shadow: 0 4px 12px rgba(245,158,11,0.25);
 }
 
+.danger-btn {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    color: white;
+    box-shadow: 0 4px 12px rgba(239,68,68,0.25);
+}
+
+/* ── Action Buttons Row ──────────────────────────────────────────────────── */
 .action-buttons {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
-    margin-top: 15px;
+    margin-top: 16px;
 }
-
 .action-buttons button {
-    flex: 1;
+    flex: 1 1 calc(50% - 5px);
+    min-width: 140px;
 }
 
-.status {
-    margin-top: 15px;
-    font-size: 14px;
-    color: #666;
-    font-style: italic;
+/* ── Info Grid ───────────────────────────────────────────────────────────── */
+.info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.info-item {
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 12px 14px;
+}
+
+.info-item.full-width { grid-column: 1 / -1; }
+
+.info-label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #475569;
+    margin-bottom: 4px;
+}
+
+.info-item span:not(.info-label):not(.status-badge):not(.usd-badge) {
+    font-size: 0.88rem;
+    color: #e2e8f0;
     word-break: break-all;
 }
 
-.hidden {
-    display: none;
+.addr {
+    font-family: 'Courier New', monospace;
+    font-size: 0.8rem !important;
+    color: #94a3b8 !important;
 }
 
-#walletAddress {
-    text-align: center;
-    margin-top: 10px;
-    font-weight: bold;
-    color: #3b82f6;
+/* ── Status Badge ────────────────────────────────────────────────────────── */
+.status-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: white;
+    background: #3b82f6;
+}
+
+.usd-badge {
+    font-size: 0.78rem;
+    color: #10b981;
+    margin-left: 4px;
+}
+
+/* ── Role Info ───────────────────────────────────────────────────────────── */
+#roleInfo {
+    margin-top: 14px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.04);
+    display: inline-block;
+}
+
+/* ── Status Messages ─────────────────────────────────────────────────────── */
+.status {
+    margin-top: 14px;
+    font-size: 0.85rem;
+    color: #94a3b8;
+    word-break: break-all;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: rgba(0,0,0,0.2);
+    min-height: 36px;
+}
+
+/* ── Debug Panel ─────────────────────────────────────────────────────────── */
+.debug-card { background: rgba(15,23,42,0.9); }
+.debug-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #64748b;
+}
+#debugArea {
+    font-family: 'Courier New', monospace;
+    font-size: 0.78rem;
+    max-height: 200px;
+    overflow-y: auto;
+    line-height: 1.7;
+}
+
+.debug-toggle-btn {
+    display: block;
+    margin: 0 auto 20px;
+    background: transparent;
+    color: #475569;
+    border: 1px solid rgba(255,255,255,0.06);
+    font-size: 0.78rem;
+    padding: 6px 16px;
+}
+.debug-toggle-btn:hover { color: #94a3b8; border-color: rgba(255,255,255,0.15); }
+
+/* ── Utility ─────────────────────────────────────────────────────────────── */
+.hidden { display: none !important; }
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 520px) {
+    .input-row { grid-template-columns: 1fr; }
+    .info-grid { grid-template-columns: 1fr; }
+    .info-item.full-width { grid-column: 1; }
+    .action-buttons button { flex: 1 1 100%; }
 }
