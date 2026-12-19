@@ -1,89 +1,77 @@
 # Deployment Guide
 
-This guide covers how to deploy the Freelance Smart Agreement application.
+This guide covers compiling, testing, and deploying the **Freelance Smart Agreement** application.
 
 ## Prerequisites
 
-1.  **MetaMask Installed**: Ensure you have the MetaMask browser extension.
-2.  **Testnet ETH**: You will need Sepolia ETH (or another testnet coin) to deploy contracts. Get it from a faucet like [Google Cloud Web3 Faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia).
-3.  **Vercel Account**: For hosting the frontend.
+1. **Node.js & npm**: Installed locally for compiling, testing, and building the Vite frontend.
+2. **MetaMask Extension**: Installed in your browser.
+3. **Testnet ETH**: Sepolia ETH for deploying and interacting with contracts (e.g., from the [Google Cloud Web3 Faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia)).
+4. **Vercel Account** *(optional)*: For hosting the frontend.
 
 ---
 
-## Part 1: Smart Contract Deployment
+## Part 1: Compiling & Testing Locally
 
-You have two options to deploy the contract: **Option A (Via App)** or **Option B (Via Remix)**.
+Whenever you modify `Agreement.sol`, regenerate `abis.js` and run the test suite before deploying:
 
-### Option A: Deploy via the App (Recommended for Testing)
-The app has a "Create Agreement" button that uses the Bytecode in `abis.js` to deploy a new contract instance directly from the browser.
-
-1.  Open your web app (locally or deployed).
-2.  Connect your Wallet (ensure you are on **Sepolia** network).
-3.  Fill in the "Create New Agreement" fields.
-4.  Click **Create Contract**.
-5.  Confirm the transaction in MetaMask.
-6.  Once deployed, copy the **Contract Address** shown on the screen.
-
-### Option B: Deploy via Remix IDE (Manual)
-If you want to customize the contract or if Option A fails:
-
-1.  Go to [Remix IDE](https://remix.ethereum.org/).
-2.  Create a new file `Agreement.sol` and paste the content from your local `Agreement.sol`.
-3.  Go to the **Solidity Compiler** tab and click **Compile Agreement.sol**.
-4.  Go to the **Deploy & Run Transactions** tab.
-    -   Environment: Select **Injected Provider - MetaMask**.
-    -   Accept the connection request in MetaMask.
-5.  Enter the constructor arguments (`_freelancer` address and `_agreementText`).
-6.  Click **Transact** / **Deploy**.
-7.  Copy the deployed contract address.
+```bash
+npm install
+npm run compile   # Compiles Agreement.sol via solc and rewrites abis.js
+npm test          # Runs Hardhat tests in test/Agreement.test.js
+npm run build     # Runs compile.js and builds the Vite bundle into dist/
+```
 
 ---
 
-## Part 2: Frontend Deployment (Vercel)
+## Part 2: Smart Contract Deployment
 
-Since you have a `vercel.json` file, you are ready to deploy.
+Each agreement is an individual escrow contract instance deployed with 4 constructor arguments plus the locked ETH value:
+- `_freelancer`: Freelancer wallet address (`!= client`, `!= arbiter`)
+- `_agreementText`: Description of the deliverable
+- `_arbiter`: Trusted third-party arbiter address (`!= client`, `!= freelancer`)
+- `_deadlineDays`: Whole number of days (`>= 1`) before deadline-triggered refunds/disputes apply
 
-1.  **Push to GitHub**
-    -   Push your code to a GitHub repository.
+### Option A: Deploy via the Web App (Recommended)
+The frontend uses `AGREEMENT_ABI` and `AGREEMENT_BYTECODE` generated in `abis.js` by `compile.js`.
+1. Open the web app locally (`npm run dev`) or on your deployed Vercel URL.
+2. Click **Connect Wallet** (ensure MetaMask is on **Sepolia** or your target EVM network).
+3. Fill in **Freelancer Address**, **Arbiter Address**, **Agreement Text**, **Payment Amount (ETH)**, and **Deadline (Days)**.
+4. Click **Create & Lock Contract** and confirm in MetaMask.
+5. Share the resulting **Contract Address** with the Freelancer and Arbiter so they can load it under **Manage Agreement**.
 
-2.  **Deploy on Vercel**
-    -   Go to [Vercel Dashboard](https://vercel.com/dashboard).
-    -   Click **Add New...** > **Project**.
-    -   Import your GitHub repository.
-    -   Keep the default settings (Framework Preset: Other / Static).
-    -   Click **Deploy**.
-
-3.  **Access your site**
-    -   Vercel will give you a domain (e.g., `your-project.vercel.app`).
-
----
-
-## Troubleshooting: "Connect with MetaMask is not done"
-
-If clicking "Connect Wallet" does nothing or fails on the deployed site:
-
-### 1. Check Network (HTTPS vs HTTP)
--   **If deploying to Vercel (HTTPS)**: You generally **CANNOT** connect to a `localhost` blockchain (HTTP) due to browser security (Mixed Content blocking).
--   **Solution**: Switch your MetaMask to a Testnet like **Sepolia** or **Goerli**. Do not use "Localhost 8545" unless you configure your browser to allow insecure content (not recommended).
-
-### 2. Check Console for Errors
--   Press `F12` (or right-click > Inspect) and go to the **Console** tab.
--   Look for red error messages.
--   Common error: `User rejected the request` (you cancelled the popup).
--   Common error: `Already processing` (click the extension icon to see pending requests).
-
-### 3. Clear Cache / Reset Vercel
--   Sometimes old cached versions cause issues. Hard refresh with `Ctrl + Shift + R`.
-
-### 4. Bytecode Issues
--   If "Create Contract" fails, ensure the `AGREEMENT_BYTECODE` in `abis.js` is correct. If you changed `Agreement.sol`, you **MUST** recompile in Remix, copy the new `Bytecode` (from the compilation details), and paste it into `abis.js`.
+### Option B: Deploy via Remix IDE (Optional)
+1. Open [Remix IDE](https://remix.ethereum.org/) and paste `Agreement.sol`.
+2. Compile with Solidity `0.8.x` (project uses `0.8.33`).
+3. In **Deploy & Run Transactions**, choose **Injected Provider - MetaMask**.
+4. Enter `_freelancer`, `_agreementText`, `_arbiter`, `_deadlineDays`, and set **Value** (ETH/Wei) to lock.
+5. Deploy, copy the deployed contract address, and paste it into **Manage Agreement → Load** in the web app.
 
 ---
 
-## Updating the Code (Workflow)
+## Part 3: Frontend Deployment (Vercel)
 
-If you modify `Agreement.sol`:
-1.  **Compile** in Remix.
-2.  **Copy ABI**: Paste it into `AGREEMENT_ABI` in `abis.js`.
-3.  **Copy Bytecode**: Paste it into `AGREEMENT_BYTECODE` in `abis.js`.
-4.  **Save & Push** to GitHub (Vercel will auto-redeploy).
+[vercel.json](vercel.json) is preconfigured for Vite:
+- `installCommand`: `npm install`
+- `buildCommand`: `npm run build` (automatically runs `node compile.js && vite build`)
+- `outputDirectory`: `dist`
+- `framework`: `vite`
+
+### Steps
+1. Push your changes to GitHub (`main`).
+2. In the [Vercel Dashboard](https://vercel.com/dashboard), click **Add New... → Project** and import the repository.
+3. Vercel will automatically pick up `vercel.json` settings (`Vite` framework, `dist` output).
+4. Click **Deploy**.
+
+---
+
+## Troubleshooting
+
+### 1. Mixed Content / Localhost RPC on HTTPS
+If the frontend is hosted on Vercel (`https://`), browsers block connections to insecure `http://localhost:8545` RPC nodes. Use a public testnet such as **Sepolia** in MetaMask when testing the hosted deployment.
+
+### 2. Missing or Stale Bytecode
+If deploying from the UI fails after editing `Agreement.sol`, run `npm run compile` (or `npm run build`) to regenerate `abis.js`, then commit and push the updated `abis.js`.
+
+### 3. Wallet Account or Network Changes
+The app automatically listens for MetaMask `accountsChanged` and `chainChanged` events. If a loaded contract disappears after switching networks, verify that the contract address exists on the newly selected network.

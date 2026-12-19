@@ -13,6 +13,7 @@ const STATUS_COLOR = {
 
 let provider, signer, agreementContract;
 let ethUsdPrice = null;
+let walletListenersAttached = false;
 
 // ─────────────────────────── DOM helpers ─────────────────────────────────────
 const $ = (id) => document.getElementById(id);
@@ -62,6 +63,74 @@ $('paymentAmount').addEventListener('input', (e) => {
 });
 
 // ─────────────────────────── Wallet Connection ───────────────────────────────
+function setConnectedUi(address) {
+    $('walletAddress').innerText = `Connected: ${address.substring(0, 6)}...${address.substring(38)}`;
+    $('connectBtn').innerText = "Wallet Connected ✓";
+    $('connectBtn').disabled = true;
+    $('connectBtn').style.background = "linear-gradient(135deg, #10b981, #059669)";
+}
+
+function setDisconnectedUi() {
+    signer = null;
+    agreementContract = null;
+    $('walletAddress').innerText = "Not Connected";
+    $('connectBtn').innerText = "Connect Wallet";
+    $('connectBtn').disabled = false;
+    $('connectBtn').style.background = "";
+    $('contractDetails').classList.add('hidden');
+}
+
+function attachWalletListeners() {
+    if (walletListenersAttached || !window.ethereum?.on) return;
+    walletListenersAttached = true;
+
+    window.ethereum.on('accountsChanged', async (accounts) => {
+        if (!accounts || accounts.length === 0) {
+            logToScreen("Wallet disconnected.", 'info');
+            setDisconnectedUi();
+            return;
+        }
+        try {
+            provider = new ethers.BrowserProvider(window.ethereum);
+            signer = await provider.getSigner();
+            const address = await signer.getAddress();
+            setConnectedUi(address);
+            logToScreen(`Account switched: ${address}`, 'success');
+
+            if (agreementContract) {
+                agreementContract = agreementContract.connect(signer);
+                await refreshContractDetails();
+            }
+        } catch (error) {
+            logToScreen(`Account switch error: ${error.message || error}`, 'error');
+        }
+    });
+
+    window.ethereum.on('chainChanged', async () => {
+        try {
+            provider = new ethers.BrowserProvider(window.ethereum);
+            const network = await provider.getNetwork();
+            logToScreen(`Network switched: ${network.name} (Chain ID: ${network.chainId})`, 'info');
+
+            const accounts = await provider.send("eth_accounts", []);
+            if (accounts.length === 0) {
+                setDisconnectedUi();
+                return;
+            }
+            signer = await provider.getSigner();
+            const address = await signer.getAddress();
+            setConnectedUi(address);
+
+            const loadedAddr = $('contractAddress').value.trim();
+            if (agreementContract && ethers.isAddress(loadedAddr)) {
+                await loadContract(loadedAddr, { silent: true });
+            }
+        } catch (error) {
+            logToScreen(`Network switch error: ${error.message || error}`, 'error');
+        }
+    });
+}
+
 $('connectBtn').addEventListener('click', async () => {
     logToScreen("Connect button clicked...");
     if (typeof window.ethereum === 'undefined') {
@@ -81,11 +150,9 @@ $('connectBtn').addEventListener('click', async () => {
         signer = await provider.getSigner();
         const address = await signer.getAddress();
 
+        attachWalletListeners();
         logToScreen(`Connected: ${address}`, 'success');
-        $('walletAddress').innerText = `Connected: ${address.substring(0, 6)}...${address.substring(38)}`;
-        $('connectBtn').innerText = "Wallet Connected ✓";
-        $('connectBtn').disabled = true;
-        $('connectBtn').style.background = "linear-gradient(135deg, #10b981, #059669)";
+        setConnectedUi(address);
 
         const network = await provider.getNetwork();
         logToScreen(`Network: ${network.name} (Chain ID: ${network.chainId})`);
@@ -111,22 +178,45 @@ $('createContractBtn').addEventListener('click', async () => {
     const freelancerAddr = $('freelancerAddress').value.trim();
     const arbiterAddr = $('arbiterAddress').value.trim();
     const agreementText = $('agreementText').value.trim();
-    const paymentEth = $('paymentAmount').value;
-    const deadlineDays = $('deadlineDays').value;
+    const paymentEth = $('paymentAmount').value.trim();
+    const deadlineDays = $('deadlineDays').value.trim();
 
     if (!freelancerAddr || !arbiterAddr || !agreementText || !paymentEth || !deadlineDays) {
         return alert("Please fill all fields.");
     }
     if (!ethers.isAddress(freelancerAddr)) return alert("Invalid Freelancer Address");
     if (!ethers.isAddress(arbiterAddr)) return alert("Invalid Arbiter Address");
-    if (parseInt(deadlineDays) < 1) return alert("Deadline must be at least 1 day");
+
+    const clientAddr = (await signer.getAddress()).toLowerCase();
+    if (freelancerAddr.toLowerCase() === clientAddr) {
+        return alert("Client and Freelancer addresses must be different.");
+    }
+    if (arbiterAddr.toLowerCase() === clientAddr) {
+        return alert("Client and Arbiter addresses must be different.");
+    }
+    if (freelancerAddr.toLowerCase() === arbiterAddr.toLowerCase()) {
+        return alert("Freelancer and Arbiter addresses must be different.");
+    }
+
+    let amountWei;
+    try {
+        amountWei = ethers.parseEther(paymentEth);
+    } catch {
+        return alert("Invalid payment amount. Enter a positive ETH number.");
+    }
+    if (amountWei <= 0n) {
+        return alert("Payment amount must be greater than 0 ETH.");
+    }
+
+    if (!/^\d+$/.test(deadlineDays) || BigInt(deadlineDays) < 1n) {
+        return alert("Deadline must be a whole number of at least 1 day.");
+    }
 
     $('deployStatus').innerText = "Deploying... Please confirm in MetaMask.";
     logToScreen("Initiating deployment...");
 
     try {
         const factory = new ethers.ContractFactory(AGREEMENT_ABI, AGREEMENT_BYTECODE, signer);
-        const amountWei = ethers.parseEther(paymentEth);
 
         const contract = await factory.deploy(
             freelancerAddr,
@@ -147,8 +237,9 @@ $('createContractBtn').addEventListener('click', async () => {
         loadContract(address);
     } catch (error) {
         console.error(error);
-        logToScreen(`Deployment Error: ${error.message}`, 'error');
-        $('deployStatus').innerText = `❌ Error: ${error.message}`;
+        const reason = error.shortMessage || error.reason || error.message;
+        logToScreen(`Deployment Error: ${reason}`, 'error');
+        $('deployStatus').innerText = `❌ Error: ${reason}`;
     }
 });
 
@@ -162,29 +253,40 @@ $('loadContractBtn').addEventListener('click', () => {
     }
 });
 
-async function loadContract(address) {
+async function loadContract(address, { silent = false } = {}) {
     if (!signer) return alert("Connect wallet first");
 
     try {
         logToScreen(`Loading contract at ${address}...`);
         agreementContract = new ethers.Contract(address, AGREEMENT_ABI, signer);
-        await refreshContractDetails();
+        const loaded = await refreshContractDetails();
+        if (!loaded) {
+            throw new Error("Could not read Agreement details from this address on the active network.");
+        }
         $('contractDetails').classList.remove('hidden');
         logToScreen("Contract loaded successfully.", 'success');
     } catch (error) {
         console.error(error);
+        agreementContract = null;
+        $('contractDetails').classList.add('hidden');
         logToScreen(`Load Error: ${error.message}`, 'error');
-        alert("Failed to load contract. Check the address and your network.");
+        if (!silent) {
+            alert("Failed to load contract. Check the address and your network.");
+        }
     }
 }
 
 // ─────────────────────────── Refresh UI ──────────────────────────────────────
 async function refreshContractDetails() {
-    if (!agreementContract) return;
+    if (!agreementContract) return false;
 
     try {
         // getDetails returns: client, freelancer, arbiter, agreementText, paymentAmount, deadline, status
-        const d = await agreementContract.getDetails();
+        const [d, confirmedAtRaw, gracePeriodRaw] = await Promise.all([
+            agreementContract.getDetails(),
+            agreementContract.confirmedAt(),
+            agreementContract.RELEASE_GRACE_PERIOD(),
+        ]);
         const clientAddr   = d[0];
         const freelancerAddr = d[1];
         const arbiterAddr  = d[2];
@@ -193,6 +295,8 @@ async function refreshContractDetails() {
         const deadlineTs   = Number(d[5]);
         const statusIdx    = Number(d[6]);
         const statusLabel  = STATUS_MAP[statusIdx];
+        const confirmedAtTs = Number(confirmedAtRaw);
+        const gracePeriodSec = Number(gracePeriodRaw);
 
         // Populate info grid
         $('displayAgreementText').innerText = taskText;
@@ -206,6 +310,7 @@ async function refreshContractDetails() {
         const deadlineDate = new Date(deadlineTs * 1000);
         const now = Date.now();
         const isPast = now > deadlineTs * 1000;
+        const isPastGrace = confirmedAtTs > 0 && now > (confirmedAtTs + gracePeriodSec) * 1000;
         $('displayDeadline').innerText = `${deadlineDate.toLocaleDateString()} ${deadlineDate.toLocaleTimeString()} ${isPast ? '(Expired)' : ''}`;
         $('displayDeadline').style.color = isPast ? '#ef4444' : '#10b981';
 
@@ -215,7 +320,7 @@ async function refreshContractDetails() {
         badge.style.background = STATUS_COLOR[statusLabel] || '#6b7280';
 
         // Role detection
-        if (!signer) return;
+        if (!signer) return true;
         const userAddress = (await signer.getAddress()).toLowerCase();
         const isClient     = userAddress === clientAddr.toLowerCase();
         const isFreelancer = userAddress === freelancerAddr.toLowerCase();
@@ -240,15 +345,26 @@ async function refreshContractDetails() {
         document.querySelectorAll('.action-buttons button').forEach(btn => btn.classList.add('hidden'));
 
         if (isClient) {
-            // Client: Confirm Work (needs WORK_SUBMITTED), Release Payment (needs WORK_CONFIRMED), Refund (needs CREATED + past deadline)
-            if (statusIdx === 1) showBtn('confirmWorkBtn');       // WORK_SUBMITTED
-            if (statusIdx === 2) showBtn('releasePaymentBtn');    // WORK_CONFIRMED
-            if (statusIdx === 0 && isPast) showBtn('refundBtn');  // CREATED + deadline passed
+            // Client: Confirm or Dispute (needs WORK_SUBMITTED), Release Payment (needs WORK_CONFIRMED), Refund (needs CREATED + past deadline)
+            if (statusIdx === 1) {
+                showBtn('confirmWorkBtn');
+                showBtn('raiseDisputeBtn');
+            }
+            if (statusIdx === 2) {
+                $('releasePaymentBtn').innerText = "💸 Release Payment";
+                showBtn('releasePaymentBtn');
+            }
+            if (statusIdx === 0 && isPast) showBtn('refundBtn');
         }
 
         if (isFreelancer) {
-            if (statusIdx === 0) showBtn('submitWorkBtn');         // CREATED
-            if ((statusIdx === 0 || statusIdx === 1) && isPast) showBtn('raiseDisputeBtn'); // past deadline
+            if (statusIdx === 0) showBtn('submitWorkBtn');
+            if ((statusIdx === 0 || statusIdx === 1) && isPast) showBtn('raiseDisputeBtn');
+            if (statusIdx === 2 && isPastGrace) {
+                $('releasePaymentBtn').innerText = "💸 Claim Payment";
+                showBtn('releasePaymentBtn');
+                showBtn('raiseDisputeBtn');
+            }
         }
 
         if (isArbiter) {
@@ -258,8 +374,10 @@ async function refreshContractDetails() {
             }
         }
 
+        return true;
     } catch (error) {
         logToScreen(`Refresh Error: ${error.message}`, 'error');
+        return false;
     }
 }
 
@@ -279,7 +397,7 @@ async function sendTx(fn, successMsg) {
         logToScreen(successMsg, 'success');
         await refreshContractDetails();
     } catch (error) {
-        const reason = error.reason || error.message || "Unknown error";
+        const reason = error.shortMessage || error.reason || error.message || "Unknown error";
         $('actionStatus').innerText = `❌ Error: ${reason}`;
         logToScreen(`Error: ${reason}`, 'error');
     }

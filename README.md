@@ -1,93 +1,87 @@
 # Freelance Smart Payment Agreement
 
 ## Abstract
-    This project implements a decentralized freelance payment system using Ethereum smart contracts. It solves the issue of trust between clients and freelancers by locking payment funds in a smart contract (escrow) until the work is completed and confirmed by the client.
+This project implements a decentralized freelance payment escrow system using Ethereum smart contracts. It removes the need for high-fee intermediaries by locking payment funds on-chain until work is submitted and confirmed, while protecting both parties through deadline-based refunds, a post-confirmation release grace period, and third-party dispute arbitration.
 
 ## Problem Statement
 In traditional freelance work, trust is a major issue:
-1. **Freelancers** fear not getting paid after doing the work.
-2. **Clients** fear paying upfront and not receiving quality work.
-Existing platforms (Upwork, Fiverr) charge high fees (20%+) to mediate this trust.
+1. **Freelancers** fear not getting paid after delivering work.
+2. **Clients** fear paying upfront without receiving quality work.
+Existing platforms (Upwork, Fiverr) often charge high fees (20%+) to mediate this trust.
 
-## Objectives
-1.  **Secure Escrow**: Lock funds on the blockchain.
-2.  **Trustless**: Remove the need for a middleman to hold funds.
-3.  **Low Fees**: Only pay standard blockchain gas fees.
-4.  **Transparency**: Agreement terms and status are visible on-chain.
+## Features & Objectives
+1. **Trustless Escrow**: ETH is locked in [Agreement.sol](Agreement.sol) on deployment.
+2. **Three-Party Roles**: Distinct **Client**, **Freelancer**, and **Arbiter** addresses enforced at deployment.
+3. **Structured Lifecycle**:
+   - `CREATED` → Freelancer calls `submitWork()` → `WORK_SUBMITTED`
+   - `WORK_SUBMITTED` → Client calls `confirmWork()` → `WORK_CONFIRMED`
+   - `WORK_CONFIRMED` → Client calls `releasePayment()` (or Freelancer claims after the 3-day `RELEASE_GRACE_PERIOD`) → `COMPLETED`
+4. **Deadline & Refund Protection**:
+   - If the deadline passes while status is still `CREATED`, the Client can call `refund()` (`REFUNDED`).
+   - If the deadline passes in `CREATED` or `WORK_SUBMITTED`, the Freelancer can call `raiseDispute()` (`DISPUTED`).
+5. **Bilateral Dispute Resolution**:
+   - The Client can call `raiseDispute()` anytime while status is `WORK_SUBMITTED` (e.g., unsatisfactory delivery).
+   - The Arbiter calls `resolveDispute(bool inFavorOfFreelancer)` to award the Freelancer (`COMPLETED`) or refund the Client (`REFUNDED`).
+6. **Live ETH → USD Estimates & Debug Console**: Displays CoinGecko ETH/USD estimates and an optional on-screen debug log.
 
 ## System Architecture
--   **Frontend**: HTML/CSS/JS interface for easy interaction.
--   **Wallet**: MetaMask for signing transactions.
--   **Smart Contract**: Solidity contract deployed on Ethereum (Sepolia Testnet).
--   **Library**: Ethers.js for blockchain communication.
+- **Smart Contract**: Solidity `^0.8.0` ([Agreement.sol](Agreement.sol)), compiled via `solc` (`^0.8.33`).
+- **Compiler Script**: [compile.js](compile.js) automatically compiles `Agreement.sol` and generates [abis.js](abis.js) (`AGREEMENT_ABI` and `AGREEMENT_BYTECODE`).
+- **Frontend**: Vanilla HTML/CSS/ES Modules ([index.html](index.html), [style.css](style.css), [app.js](app.js)) bundled with **Vite** (`^6.0.0`).
+- **Blockchain Client**: **Ethers.js v6** (`6.11.1`) + **MetaMask** (`window.ethereum`) with automatic `accountsChanged` / `chainChanged` handling.
+- **Test Suite**: **Hardhat** + **Chai** (`test/Agreement.test.js`).
 
 ---
 
-## Setup & Deployment Guide
+## Local Development & Testing
 
 ### Prerequisites
-1.  **MetaMask Extension**: Installed in your browser.
-2.  **Sepolia Test ETH**: You need free test funds.
-    -   Go to [Google Sepolia Faucet](https://cloud.google.com/application/blockchain/faucet/ethereum/sepolia) or [Alchemy Faucet](https://sepoliafaucet.com/).
-    -   Enter your wallet address and get ETH.
+- **Node.js** (v18+ recommended) and **npm**
+- **MetaMask** browser extension with Sepolia Testnet ETH (e.g., from the [Google Cloud Web3 Faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia))
 
-### 1. Deploy Smart Contract (via Remix IDE) -> Recommended for beginners
-1.  Open [Remix IDE](https://remix.ethereum.org/).
-2.  Create a new file `Agreement.sol` and paste the code from the `Agreement.sol` file in this project.
-3.  Go to the **Solidity Compiler** tab and click **Compile Agreement.sol**.
-4.  Go to the **Deploy & Run Transactions** tab.
-    -   Environment: Select **Injected Provider - MetaMask**.
-    -   Account: Select your account with Sepolia ETH.
-    -   **Deploy Section**:
-        -   Expand the `Deploy` section.
-        -   Enter `_freelancer` address (e.g., a second wallet you own).
-        -   Enter `_agreementText` (e.g., "Logo Design").
-        -   **Value**: Enter amount to lock (e.g., 1 Ether or 1000000000000000 wei).
-    -   Click **Transact**. Confirm in MetaMask.
+### 1. Install Dependencies
+```bash
+npm install
+```
 
-### 2. Connect Frontend
-1.  You can open `index.html` directly in your browser or use a live server.
-2.  **IMPORTANT Setup for "Create Contract" Button**:
-    -   The frontend `Create` button requires the contract **Bytecode**.
-    -   In Remix, go to the **Compiler** tab, copy the **Bytecode** JSON object.
-    -   Open `abis.js` in this folder.
-    -   Replace `YOUR_BYTECODE_HERE...` with the actual bytecode string.
-3.  Refresh the page.
+### 2. Compile the Smart Contract
+Compiles `Agreement.sol` with `solc` and updates `abis.js`:
+```bash
+npm run compile
+```
+
+### 3. Run the Automated Test Suite
+Runs the Hardhat unit tests covering deployment validation, happy path, access control, deadlines/refunds, deadlock protections, and arbiter dispute resolution:
+```bash
+npm test
+```
+
+### 4. Start the Local Dev Server
+```bash
+npm run dev
+```
+Open the local Vite URL in your browser and connect MetaMask (e.g., on **Sepolia**).
 
 ---
 
-## Step-by-Step Test Flow (User Manual)
+## Step-by-Step User Flow
 
-### Scenario: Client hiring a Freelancer
-
-1.  **Connect Wallet**:
-    -   Open the web page.
-    -   Click **Connect Wallet**. Ensure you are on **Sepolia Network**.
-
-2.  **Create Agreement (Client)**:
-    -   Enter Freelancer's Wallet Address (ask a friend or use a secondary account).
-    -   Enter task description: "Build a website".
-    -   Enter Amount: `0.01` ETH.
-    -   Click **Create Contract**.
-    -   *Note: If you skipped the bytecode step, simply deploy in Remix and copy the address to the "Load Contract" section instead.*
-
-3.  **Verify Status**:
-    -   Once deployed/loaded, the status should show **CREATED**.
-    -   Funds are now locked in the contract, not with the Client or Freelancer.
-
-4.  **Confirm Work (Client)**:
-    -   Suppose Freelancer finishes the work.
-    -   Client reviews it.
-    -   Click **Confirm Work**.
-    -   Status changes to **WORK_CONFIRMED**.
-
-5.  **Release Payment (Client)**:
-    -   Click **Release Payment**.
-    -   The contract sends the locked 0.01 ETH to the Freelancer.
-    -   Status changes to **COMPLETED**.
+1. **Connect Wallet**: Click **Connect Wallet** and approve MetaMask. Switching accounts or networks in MetaMask automatically updates the UI.
+2. **Create Agreement (Client)**:
+   - Enter distinct **Freelancer Address** and **Arbiter Address**.
+   - Enter the **Agreement Text** (scope of work), **Payment Amount (ETH)**, and **Deadline (Days)** (whole number ≥ 1).
+   - Click **Create & Lock Contract** and confirm the transaction in MetaMask.
+3. **Deliver & Confirm**:
+   - **Freelancer** loads the contract address and clicks **Submit Work** (`WORK_SUBMITTED`).
+   - **Client** reviews the work and either clicks **Confirm Work** (`WORK_CONFIRMED`) or **Raise Dispute** (`DISPUTED`).
+4. **Release / Claim Payment**:
+   - **Client** clicks **Release Payment** (`COMPLETED`).
+   - If the Client does not release within the 3-day `RELEASE_GRACE_PERIOD` after confirming, the **Freelancer** can click **Claim Payment** (or **Raise Dispute**).
+5. **Deadline Refund / Dispute**:
+   - If the deadline expires while still `CREATED`, the **Client** can click **Claim Refund** (`REFUNDED`), or the **Freelancer** can click **Raise Dispute** (`DISPUTED`).
+   - When `DISPUTED`, the **Arbiter** sees **Award Freelancer** (`COMPLETED`) and **Award Client** (`REFUNDED`).
 
 ## Future Scope
--   **Dispute Resolution**: Add a third-party arbiter if client refuses to confirm work.
--   **Deadlines**: Automatically refund client if work isn't done by a date.
--   **Stablecoins**: Use USDC/USDT to avoid ETH price volatility.
-
+- **Milestone-Based Payments**: Split larger engagements into incremental escrow releases.
+- **ERC-20 Stablecoin Support**: Allow USDC/USDT escrow to avoid ETH volatility.
+- **Arbiter Incentives**: Optional arbitration fee for resolving disputes.

@@ -13,6 +13,8 @@ contract Agreement {
     string public agreementText;
     uint256 public paymentAmount;
     uint256 public deadline; // Unix timestamp
+    uint256 public confirmedAt; // Unix timestamp when client confirmed work
+    uint256 public constant RELEASE_GRACE_PERIOD = 3 days;
 
     // Enum to track contract status
     enum Status { CREATED, WORK_SUBMITTED, WORK_CONFIRMED, COMPLETED, DISPUTED, REFUNDED }
@@ -43,6 +45,9 @@ contract Agreement {
         require(msg.value > 0, "Payment amount must be greater than 0");
         require(_freelancer != address(0), "Invalid freelancer address");
         require(_arbiter != address(0), "Invalid arbiter address");
+        require(_freelancer != msg.sender, "Client and freelancer cannot be the same");
+        require(_arbiter != msg.sender, "Client and arbiter cannot be the same");
+        require(_arbiter != _freelancer, "Freelancer and arbiter cannot be the same");
         require(_deadlineDays > 0, "Deadline must be at least 1 day");
 
         client = msg.sender;
@@ -70,16 +75,30 @@ contract Agreement {
     }
 
     /**
-     * @dev Freelancer can raise a dispute if the client hasn't confirmed work
-     *      after the deadline has passed.
+     * @dev Freelancer can raise a dispute if the deadline has passed without
+     *      client confirmation/refund, or if confirmed payment wasn't released
+     *      within the grace period. Client can raise a dispute anytime after
+     *      work is submitted.
      */
     function raiseDispute() public {
-        require(msg.sender == freelancer, "Only freelancer can raise a dispute");
-        require(
-            currentStatus == Status.WORK_SUBMITTED || currentStatus == Status.CREATED,
-            "Contract not in a disputable state"
-        );
-        require(block.timestamp > deadline, "Deadline has not passed yet");
+        require(msg.sender == freelancer || msg.sender == client, "Only client or freelancer can raise a dispute");
+
+        if (msg.sender == client) {
+            require(currentStatus == Status.WORK_SUBMITTED, "Client can only dispute after work is submitted");
+        } else {
+            if (currentStatus == Status.WORK_CONFIRMED) {
+                require(
+                    confirmedAt > 0 && block.timestamp > confirmedAt + RELEASE_GRACE_PERIOD,
+                    "Release grace period has not passed yet"
+                );
+            } else {
+                require(
+                    currentStatus == Status.WORK_SUBMITTED || currentStatus == Status.CREATED,
+                    "Contract not in a disputable state"
+                );
+                require(block.timestamp > deadline, "Deadline has not passed yet");
+            }
+        }
 
         currentStatus = Status.DISPUTED;
         emit DisputeRaised(msg.sender);
@@ -94,16 +113,24 @@ contract Agreement {
         require(msg.sender == client, "Only client can confirm work");
         require(currentStatus == Status.WORK_SUBMITTED, "Freelancer must submit work first");
 
+        confirmedAt = block.timestamp;
         currentStatus = Status.WORK_CONFIRMED;
         emit WorkConfirmed();
     }
 
     /**
-     * @dev Client releases locked funds to the freelancer after confirming work.
+     * @dev Client releases locked funds to the freelancer after confirming work,
+     *      or freelancer claims funds after the post-confirmation grace period.
      */
     function releasePayment() public {
-        require(msg.sender == client, "Only client can release payment");
+        require(msg.sender == client || msg.sender == freelancer, "Only client or freelancer can release payment");
         require(currentStatus == Status.WORK_CONFIRMED, "Work must be confirmed first");
+        if (msg.sender == freelancer) {
+            require(
+                confirmedAt > 0 && block.timestamp > confirmedAt + RELEASE_GRACE_PERIOD,
+                "Release grace period has not passed yet"
+            );
+        }
         require(address(this).balance >= paymentAmount, "Insufficient funds in contract");
 
         currentStatus = Status.COMPLETED;
@@ -141,7 +168,7 @@ contract Agreement {
         require(currentStatus == Status.DISPUTED, "No active dispute to resolve");
         require(address(this).balance >= paymentAmount, "Insufficient funds");
 
-        currentStatus = Status.COMPLETED;
+        currentStatus = inFavorOfFreelancer ? Status.COMPLETED : Status.REFUNDED;
         address payable recipient = inFavorOfFreelancer ? freelancer : payable(client);
         (bool success, ) = recipient.call{value: paymentAmount}("");
         require(success, "Transfer failed");
